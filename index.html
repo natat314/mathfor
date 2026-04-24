@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CarrotCord Download Fix</title>
+
+<style>
+body {
+  margin:0;
+  font-family:Arial;
+  background:#1e1f22;
+  color:white;
+}
+
+/* LOGIN */
+#login {
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  background:#111;
+}
+
+input, button {
+  padding:10px;
+  border:none;
+  border-radius:8px;
+}
+
+input {
+  background:#2b2d31;
+  color:white;
+}
+
+button {
+  background:orange;
+  color:white;
+  cursor:pointer;
+}
+
+/* APP */
+#app {
+  display:none;
+  height:100vh;
+  flex-direction:column;
+}
+
+#topbar {
+  display:flex;
+  justify-content:space-between;
+  padding:10px;
+  background:#111;
+}
+
+#chat {
+  flex:1;
+  padding:10px;
+  overflow-y:auto;
+}
+
+.msg {
+  background:#3a3c42;
+  padding:10px;
+  margin:8px 0;
+  border-radius:10px;
+}
+
+/* BAR */
+#bar {
+  display:flex;
+  gap:8px;
+  padding:10px;
+  background:#313338;
+  align-items:center;
+  position:relative;
+}
+
+/* MENU */
+#menu {
+  display:none;
+  position:absolute;
+  bottom:60px;
+  left:10px;
+  background:#222;
+  padding:10px;
+  border-radius:10px;
+}
+
+/* FILE INPUT */
+#fileInput {
+  display:none;
+}
+
+/* PREVIEW */
+#preview {
+  display:none;
+  background:#222;
+  padding:6px;
+  border-radius:6px;
+  font-size:12px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <h2>🥕 CarrotCord</h2>
+
+  <input id="email" placeholder="email">
+  <input id="password" type="password" placeholder="password">
+
+  <button onclick="signup()">Sign up</button>
+  <button onclick="loginUser()">Log in</button>
+
+  <p id="status"></p>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+<div id="topbar">
+  <div>🥕 CarrotCord</div>
+  <button onclick="logout()">Sign out</button>
+</div>
+
+<div id="chat"></div>
+
+<div id="bar">
+
+  <button onclick="toggleMenu()">➕</button>
+
+  <div id="menu">
+    <button onclick="pickFile()">📎 File (.html allowed)</button>
+    <button onclick="pickImage()">🖼 Image</button>
+  </div>
+
+  <div id="preview"></div>
+
+  <input id="msg" placeholder="message">
+  <button onclick="send()">Send</button>
+
+</div>
+
+<input type="file" id="fileInput">
+
+</div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC-013tmjc_8e1Gz18jcdZdUW_FoTPc07U",
+  authDomain: "plateofchat.firebaseapp.com",
+  databaseURL: "https://plateofchat-default-rtdb.firebaseio.com",
+  projectId: "plateofchat"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.database();
+
+/* ELEMENTS */
+const loginDiv = document.getElementById("login");
+const appDiv = document.getElementById("app");
+const chat = document.getElementById("chat");
+const msg = document.getElementById("msg");
+const email = document.getElementById("email");
+const password = document.getElementById("password");
+const status = document.getElementById("status");
+
+const menu = document.getElementById("menu");
+const fileInput = document.getElementById("fileInput");
+const preview = document.getElementById("preview");
+
+let user;
+let roomRef;
+let selectedFile = null;
+
+/* AUTH */
+function signup(){
+  auth.createUserWithEmailAndPassword(email.value, password.value)
+    .catch(e => status.innerText = e.message);
+}
+
+function loginUser(){
+  auth.signInWithEmailAndPassword(email.value, password.value)
+    .catch(e => status.innerText = e.message);
+}
+
+function logout(){
+  auth.signOut();
+}
+
+/* STATE */
+auth.onAuthStateChanged(u=>{
+  if(u){
+    user = u;
+    loginDiv.style.display="none";
+    appDiv.style.display="flex";
+    startChat();
+  } else {
+    loginDiv.style.display="flex";
+    appDiv.style.display="none";
+  }
+});
+
+/* CHAT */
+function startChat(){
+
+  roomRef = db.ref("globalChat");
+
+  chat.innerHTML = "";
+
+  roomRef.off();
+
+  roomRef.on("child_added", snap=>{
+    const m = snap.val();
+
+    const div = document.createElement("div");
+    div.className="msg";
+
+    div.innerHTML = `
+      <b>${m.name}</b><br>
+      ${m.text || ""}
+
+      ${m.image ? `
+        <br><img src="${m.image}" style="max-width:200px;border-radius:8px;">
+      ` : ""}
+
+      ${m.fileData ? `
+        <br>
+        <div style="margin-top:6px;padding:8px;background:#2b2d31;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span>📎 ${m.fileName}</span>
+          <a href="${m.fileData}" download="${m.fileName}">
+            <button style="background:#5865f2;border:none;padding:6px 10px;border-radius:6px;color:white;cursor:pointer;">
+              Download
+            </button>
+          </a>
+        </div>
+      ` : ""}
+    `;
+
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  });
+}
+
+/* ➕ MENU */
+function toggleMenu(){
+  menu.style.display = menu.style.display === "block" ? "none" : "block";
+}
+
+function pickFile(){
+  fileInput.accept="*/*,.html";
+  fileInput.click();
+  menu.style.display="none";
+}
+
+function pickImage(){
+  fileInput.accept="image/*";
+  fileInput.click();
+  menu.style.display="none";
+}
+
+/* FILE SELECT */
+fileInput.onchange = () => {
+  const file = fileInput.files[0];
+  if(!file) return;
+
+  selectedFile = file;
+
+  if(file.type.startsWith("image/")){
+    const reader = new FileReader();
+
+    reader.onload = e => {
+      preview.innerHTML = `<img src="${e.target.result}" style="max-height:40px;border-radius:6px;">`;
+      preview.style.display = "block";
+    };
+
+    reader.readAsDataURL(file);
+  } else {
+    preview.innerHTML = `📎 ${file.name}`;
+    preview.style.display = "block";
+  }
+};
+
+/* SEND */
+function send(){
+
+  const text = msg.value.trim();
+  if(!text && !selectedFile) return;
+
+  const base = {
+    name: user.email.split("@")[0],
+    text: text
+  };
+
+  if(!selectedFile){
+    roomRef.push(base);
+    msg.value="";
+    return;
+  }
+
+  const file = selectedFile;
+
+  const reader = new FileReader();
+
+  reader.onload = e => {
+
+    const data = {
+      ...base,
+      fileName: file.name,
+      fileData: e.target.result
+    };
+
+    if(file.type.startsWith("image/")){
+      data.image = e.target.result;
+    }
+
+    roomRef.push(data);
+
+    msg.value="";
+    selectedFile=null;
+    preview.style.display="none";
+    preview.innerHTML="";
+  };
+
+  reader.readAsDataURL(file);
+}
+</script>
+
+</body>
+</html>
